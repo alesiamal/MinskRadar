@@ -2,7 +2,9 @@
 import argparse, datetime as dt, json, os, re, shutil, subprocess, tempfile, time
 from pathlib import Path
 from urllib.parse import urlsplit, urlencode
-from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
+from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.error import HTTPError
+from collections import Counter
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / 'data'
@@ -69,8 +71,16 @@ def media(url, target):
     u = urlsplit(url)
     if u.scheme!='https' or not (u.hostname or '').endswith(('.cdninstagram.com','.fbcdn.net','.insnoop.com')) or u.port or u.username:
         raise ValueError('Unsupported media host')
-    with build_opener(NoRedirect()).open(url,timeout=25) as r:
-        blob = r.read(32*1024*1024+1)
+    for attempt in range(3):
+        try:
+            with build_opener(NoRedirect()).open(url,timeout=25) as r:
+                blob = r.read(32*1024*1024+1)
+            break
+        except HTTPError as exc:
+            exc.close()
+            if attempt == 2 or exc.code not in (408,500,502,503,504):
+                raise
+            time.sleep(2**attempt)
     if not blob or len(blob)>32*1024*1024:
         raise ValueError('Media size')
     target.write_bytes(blob)
@@ -137,6 +147,9 @@ def process(rows,sources,seen,events,ocr=recognize):
             results.append(dict(key=key,source=user,venue=venue,possibleDuplicates=hits,
                                 text=text[:4000],**draft))
             seen.add(key)
+        except HTTPError as exc:
+            host = urlsplit(exc.url).hostname
+            errors.append([user, f'HTTP {exc.code}', host, r.get('mediaType'), key])
         except Exception as exc:
             errors.append([user,type(exc).__name__])
     return results,errors
@@ -152,6 +165,8 @@ def main():
     write(ROOT/'review.json',dict(total=len(rows),items=items,errors=errors))
     write(DATA/'seen.json',sorted(seen))
     print('Stories:',len(rows),'New:',len(items),'Errors:',len(errors))
+    for reason,count in Counter(e[1] for e in errors).items():
+        print(reason, count)
     if errors:
         raise SystemExit(1)
 

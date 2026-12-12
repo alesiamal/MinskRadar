@@ -1,6 +1,7 @@
 import unittest
 from datetime import date
 import radar
+from unittest.mock import patch, MagicMock
 
 class RadarTests(unittest.TestCase):
     def test_midnight(self):
@@ -39,3 +40,22 @@ class RadarTests(unittest.TestCase):
     def test_media_restriction(self):
         with self.assertRaises(ValueError):
             radar.media('https://localhost/a',None)
+
+    @patch('radar.time.sleep')
+    @patch('radar.build_opener')
+    def test_http(self, opener, sleep):
+        url='https://p-w.insnoop.com/sample?private=test'
+        call=opener.return_value.open
+        response=MagicMock()
+        response.__enter__.return_value.read.return_value=b'photo'
+        call.side_effect=[radar.HTTPError(url,503,'busy',{},None),response]
+        target=MagicMock()
+        radar.media(url,target)
+        target.write_bytes.assert_called_once_with(b'photo')
+        sleep.assert_called_once()
+        call.side_effect=radar.HTTPError(url,403,'denied',{},None)
+        row=dict(username='echo.minsk',kind='story',takenAt='2026-12-12T10:00:00Z',imageUrl=url,mediaType='image')
+        _,errors=radar.process([row],{'echo.minsk':''},set(),[])
+        self.assertEqual(call.call_count,3)
+        self.assertEqual(errors[0][1],'HTTP 403')
+        self.assertNotIn('private',str(errors))
