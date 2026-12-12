@@ -1,0 +1,17 @@
+[
+  {
+    "id": "MR-0001",
+    "title": "FUJI REC / Маскарад",
+    "start": "2026-12-12T22:00",
+    "end": "2026-12-13T05:00",
+    "venue": "ЭХО",
+    "address": "пр-т Независимости, 95к5",
+    "price": 60,
+    "category": "Вечеринка",
+    "status": "Анонсировано",
+    "description": "Семь сетов до пяти утра. На входе 60 BYN. В предпродаже действовала скидка.",
+    "lineup": ["22:00 Walter-B & Outer Space","23:00 Kunoichi & Shkeeper","00:00 AM I SHEP & Borel","01:00 Bad Zu","02:00 Holly Molly & LW4","03:00 Neurofunk BY","04:00 Qrawlly & Leeroy"],
+    "source": "echo.minsk",
+    "stories": ["4050467666982761018","4050467567183473059"]
+  }
+]

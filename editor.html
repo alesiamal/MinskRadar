@@ -1,0 +1,48 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minsk Radar · Проверка</title><link rel="stylesheet" href="site/style.css">
+<style>label{display:grid;gap:6px;margin:12px 0}textarea,pre{font:15px/1.5 monospace;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;background:white;border-radius:12px}textarea{width:100%;box-sizing:border-box}section{display:grid;grid-template-columns:1fr 1fr;gap:32px}select{max-width:100%}section>div{min-width:0}form{display:block}button[type=submit]{background:#c0f66c;color:black}@media(max-width:700px){section{display:block}}</style>
+<main><header><strong><i></i>Minsk Radar · Проверка</strong></header>
+<p>Открой актуальную базу и при необходимости файл из GitHub Actions. Изменения остаются в этой вкладке до скачивания.</p>
+<label>1. База data/events.json<input id="db" type="file" accept=".json"></label>
+<label>2. Распознанные сторис review.json<input id="queue" type="file" accept=".json"></label>
+<section><div><h2>Сторис</h2><label>Источник<select id="story"></select></label><pre id="raw">Выбери файл проверки</pre>
+<button id="copy" disabled>Создать черновик</button></div>
+<div><h2>Афиша</h2><label>Изменить событие<select id="existing"></select></label>
+<form id="edit"><label>Название<input name="title" required></label>
+<label>Начало по Минску<input name="start" type="datetime-local" required></label>
+<label>Окончание<input name="end" type="datetime-local"></label>
+<label>Площадка<input name="venue" required></label><label>Адрес<input name="address"></label>
+<label>Цена в BYN · пусто, если неизвестна<input type="number" min="0" step="0.01" name="price"></label>
+<label>Категория<input name="category" required></label><label>Instagram без @<input name="source" required pattern="[a-z0-9._]{1,30}"></label>
+<label>Статус<select name="status"><option>Анонсировано</option><option>Перенесено</option><option>Отменено</option><option>Завершено</option></select></label>
+<label>Описание<textarea name="description"></textarea></label>
+<label>Программа по строкам<textarea name="lineup"></textarea></label>
+<button type="submit" disabled>Сохранить в списке</button></form>
+<button disabled id="download">Скачать events.json</button><p id="msg" role="status"></p></div></section></main>
+<script>
+const $=s=>document.querySelector(s),f=$('#edit'),ex=$('#existing'),story=$('#story');
+let events=[],items=[],draft=null;
+function options(select,arr){select.replaceChildren(...arr.map((t,i)=>new Option(t,i)))}
+function refresh(){options(ex,['Новое событие',...events.map(e=>e.start+' · '+e.title)])}
+function fill(e){f.reset();for(const field of f.elements)if(field.name&&e[field.name]!=null)field.value=Array.isArray(e[field.name])?e[field.name].join('\n'):e[field.name]}
+ex.onchange=()=>{draft=null;fill(events[+ex.value-1]||{})};
+$('#db').onchange=async e=>{
+ const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data))return alert('Нужен events.json');
+ events=data;refresh();ex.onchange();$('button[type=submit]').disabled=false;$('#download').disabled=false
+};
+story.onchange=()=>{$('#raw').textContent=JSON.stringify(items[+story.value],null,2)};
+$('#queue').onchange=async e=>{
+ items=JSON.parse(await e.target.files[0].text()).items;
+ options(story,items.map((r,i)=>(i+1)+' · '+r.source+' · '+(r.date||'без даты')+(r.possibleDuplicates.length?' · дубль?':'')));story.onchange();$('#copy').disabled=!items.length
+};
+$('#copy').onclick=()=>{draft=items[+story.value];ex.value='0';fill(draft)};
+f.onsubmit=e=>{
+ e.preventDefault();const obj=Object.fromEntries(new FormData(f)),i=+ex.value-1;
+ if(obj.end&&obj.end<=obj.start)return alert('Проверь дату окончания');
+ obj.price=obj.price===''?null:Number(obj.price);obj.lineup=obj.lineup.split('\n').filter(Boolean);
+ if(events.some((r,j)=>i!==j&&r.start===obj.start&&r.venue===obj.venue&&r.title===obj.title))return alert('Событие уже есть');
+ if(i>=0)Object.assign(events[i],obj);else events.push({...obj,id:'MR-'+Date.now(),stories:draft?[draft.key.split(':').slice(1).join(':')]:[]});
+ refresh();ex.value=String(i>=0?i+1:events.length);draft=null;$('#msg').textContent='В списке '+events.length+'. Скачай обновлённый файл.'
+};
+$('#download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(events,null,2)+'\n'],{type:'application/json'}));a.download='events.json';a.click()};
+</script></html>

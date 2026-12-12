@@ -1,0 +1,70 @@
+name: Instagram
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'ID готового запуска Apify. Оставить пустым только для нового сбора'
+        type: string
+        default: H17ZB7mTj37KNcx7w
+      new_run:
+        description: 'Разрешить новый запуск до $0.05, если ID пуст'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: radar-collect
+  cancel-in-progress: false
+jobs:
+  stories:
+    if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'workflow_dispatch' || vars.RADAR_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Проверка настроек и тесты
+        env:
+          RUN_ID: ${{ inputs.run_id }}
+          ALLOW: ${{ github.event_name == 'schedule' || inputs.new_run }}
+        run: |
+          test -n "$RUN_ID" || test "$ALLOW" = true
+          python -m unittest discover -s tests
+      - name: Установить FFmpeg и Tesseract
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg tesseract-ocr tesseract-ocr-rus tesseract-ocr-eng
+      - name: Получить сторис и распознать афиши
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          RUN_ID: ${{ inputs.run_id }}
+          OMP_THREAD_LIMIT: '1'
+        run: |
+          test -n "$APIFY_TOKEN" || { echo "::error::Добавь APIFY_TOKEN"; exit 1; }
+          python radar.py collect
+      - name: Сохранить очередь проверки
+        id: review
+        if: always() && hashFiles('review.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: review.json
+          retention-days: 14
+      - name: Запомнить обработанные сторис
+        if: always() && steps.review.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/seen.json
+          git diff --cached --quiet && exit 0
+          git commit -m 'Обновить список обработанных сторис'
+          gh auth setup-git
+          git push origin HEAD

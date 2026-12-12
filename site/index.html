@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minsk Radar — афиша Минска</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><main>
+<header><strong><i></i>Minsk Radar</strong><button id="fav" aria-pressed="false">♡ Избранное</button></header>
+<section class="hero"><div><small>МИНСК &nbsp; / &nbsp; АФИША</small><h1>Куда пойти?</h1></div><div class="radar" aria-hidden="true"></div></section>
+<nav id="tabs"><button>Все</button><button>Сегодня</button><button>Завтра</button><button>Выходные</button><button>Архив</button><button id="month">Календарь</button></nav>
+<section id="calendar" hidden><div class="bar"><button id="prev" aria-label="Предыдущий месяц">←</button><b id="label"></b><button id="next" aria-label="Следующий месяц">→</button></div><div id="grid"></div></section>
+<form onsubmit="return false"><input type="search" aria-label="Поиск" placeholder="Поиск по афише"><select aria-label="Категория"><option value="">Все категории</option></select><select aria-label="Площадка"><option value="">Все площадки</option></select><select aria-label="Стоимость"><option value="">Любая цена</option><option value="0">Бесплатно</option><option value="30">До 30 BYN</option><option value="60">До 60 BYN</option></select></form>
+<div class="bar"><h2 id="heading">Ближайшие события</h2><button id="reset">Сбросить</button></div>
+<div id="list" aria-live="polite">Загрузка…</div>
+<footer>Минск · UTC+3 &nbsp; / &nbsp; Избранное хранится в этом браузере</footer>
+</main></body></html>
